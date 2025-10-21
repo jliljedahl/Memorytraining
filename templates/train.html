@@ -20,8 +20,11 @@
             <a href="{{ url_for('stats') }}" class="nav-btn">Statistics</a>
         </nav>
 
-        <div class="card">
-            <div class="mode-selector">
+        <!-- Session Setup Screen -->
+        <div class="card" id="sessionSetup">
+            <h2 style="text-align: center; margin-bottom: 30px;">Choose Your Challenge</h2>
+
+            <div class="mode-selector" style="margin-bottom: 40px;">
                 <label>
                     <input type="radio" name="mode" value="number_to_image" checked>
                     Number → Image
@@ -30,6 +33,28 @@
                     <input type="radio" name="mode" value="image_to_number">
                     Image → Number
                 </label>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 600px; margin: 0 auto;">
+                <div class="challenge-card" onclick="startSession(10)">
+                    <div class="challenge-number">10</div>
+                    <div class="challenge-label">Questions</div>
+                    <div class="challenge-desc">Quick Practice</div>
+                </div>
+                <div class="challenge-card" onclick="startSession(20)">
+                    <div class="challenge-number">20</div>
+                    <div class="challenge-label">Questions</div>
+                    <div class="challenge-desc">Full Challenge</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Training Screen -->
+        <div class="card" id="trainingCard" style="display: none;">
+            <!-- Timer Display -->
+            <div class="timer-display" id="timerDisplay">
+                <div class="timer-label">Time</div>
+                <div class="timer-value" id="timerValue">00:00</div>
             </div>
 
             <div class="progress-bar">
@@ -56,15 +81,25 @@
             </div>
         </div>
 
+        <!-- Session Summary -->
         <div class="session-summary" id="sessionSummary" style="display: none;">
             <h2>Session Complete!</h2>
             <div style="text-align: center; margin: 30px 0;">
-                <div style="font-size: 3em; font-weight: bold; color: #667eea;" id="finalScore">0%</div>
+                <div class="timer-display" style="display: inline-block; margin-bottom: 20px;">
+                    <div class="timer-label">Final Time</div>
+                    <div class="timer-value" id="finalTime">00:00</div>
+                </div>
+                <div style="font-size: 3em; font-weight: bold; color: #667eea; margin-top: 20px;" id="finalScore">0%</div>
                 <div style="font-size: 1.2em; color: #666; margin-top: 10px;" id="scoreBreakdown">0 / 10 correct</div>
+                <div id="recordBadge" style="display: none; margin-top: 20px;">
+                    <div style="background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%); color: #333; padding: 15px 30px; border-radius: 10px; display: inline-block; font-size: 1.3em; font-weight: bold;">
+                        🏆 NEW RECORD! 🏆
+                    </div>
+                </div>
             </div>
             <div style="text-align: center;">
-                <button class="btn" onclick="startNewSession()" style="font-size: 1.2em; padding: 15px 40px;">
-                    Start New Session
+                <button class="btn" onclick="backToSetup()" style="font-size: 1.2em; padding: 15px 40px;">
+                    New Session
                 </button>
                 <a href="{{ url_for('stats') }}" class="btn" style="display: inline-block; margin-left: 15px; background: #667eea;">
                     View Statistics
@@ -78,15 +113,57 @@
         let currentMode = 'number_to_image';
         let questionsAnswered = 0;
         let correctAnswers = 0;
-        const totalQuestions = 10;
+        let totalQuestions = 10;
+        let startTime = null;
+        let timerInterval = null;
+        let elapsedSeconds = 0;
 
         document.querySelectorAll('input[name="mode"]').forEach(radio => {
             radio.addEventListener('change', function() {
                 currentMode = this.value;
-                updateQuestionPrompt();
-                nextQuestion();
             });
         });
+
+        function startSession(numQuestions) {
+            totalQuestions = numQuestions;
+            questionsAnswered = 0;
+            correctAnswers = 0;
+            elapsedSeconds = 0;
+
+            document.getElementById('sessionSetup').style.display = 'none';
+            document.getElementById('trainingCard').style.display = 'block';
+
+            updateQuestionPrompt();
+            updateProgress();
+            startTimer();
+            nextQuestion();
+        }
+
+        function startTimer() {
+            startTime = Date.now();
+            timerInterval = setInterval(updateTimer, 100);
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        function updateTimer() {
+            elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+            const minutes = Math.floor(elapsedSeconds / 60);
+            const seconds = elapsedSeconds % 60;
+            const timeString = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            document.getElementById('timerValue').textContent = timeString;
+        }
+
+        function formatTime(seconds) {
+            const minutes = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
 
         function updateQuestionPrompt() {
             const prompt = document.getElementById('questionPrompt');
@@ -177,6 +254,7 @@
         }
 
         function showSessionSummary() {
+            stopTimer();
             const accuracy = Math.round((correctAnswers / totalQuestions) * 100);
 
             fetch('/api/save-session', {
@@ -187,23 +265,32 @@
                 body: JSON.stringify({
                     correct: correctAnswers,
                     total: totalQuestions,
-                    accuracy: accuracy
+                    accuracy: accuracy,
+                    time: elapsedSeconds,
+                    mode: currentMode
                 })
-            });
+            })
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('trainingCard').style.display = 'none';
+                document.getElementById('sessionSummary').style.display = 'block';
+                document.getElementById('finalScore').textContent = accuracy + '%';
+                document.getElementById('scoreBreakdown').textContent = `${correctAnswers} / ${totalQuestions} correct`;
+                document.getElementById('finalTime').textContent = formatTime(elapsedSeconds);
 
-            document.getElementById('trainingArea').style.display = 'none';
-            document.getElementById('sessionSummary').style.display = 'block';
-            document.getElementById('finalScore').textContent = accuracy + '%';
-            document.getElementById('scoreBreakdown').textContent = `${correctAnswers} / ${totalQuestions} correct`;
+                // Show record badge if it's a new record
+                if (data.is_record) {
+                    document.getElementById('recordBadge').style.display = 'block';
+                } else {
+                    document.getElementById('recordBadge').style.display = 'none';
+                }
+            });
         }
 
-        function startNewSession() {
-            questionsAnswered = 0;
-            correctAnswers = 0;
-            document.getElementById('trainingArea').style.display = 'block';
+        function backToSetup() {
             document.getElementById('sessionSummary').style.display = 'none';
-            updateProgress();
-            nextQuestion();
+            document.getElementById('sessionSetup').style.display = 'block';
+            document.getElementById('timerValue').textContent = '00:00';
         }
 
         document.getElementById('answerInput').addEventListener('keypress', function(e) {
@@ -215,9 +302,6 @@
                 }
             }
         });
-
-        // Start first question
-        nextQuestion();
     </script>
 </body>
 </html>

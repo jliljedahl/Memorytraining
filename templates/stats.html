@@ -41,6 +41,34 @@
             </div>
         </div>
 
+        {% if progress.get('records') %}
+        <div class="card" style="border-left: 5px solid #ffd700;">
+            <h2 style="color: #667eea;">🏆 High Scores (Perfect 100%)</h2>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; margin-top: 20px;">
+                {% for key, record in progress.records.items() %}
+                <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 10px;">
+                    <div style="font-size: 1.5em; font-weight: bold; margin-bottom: 10px;">
+                        {{ record.total }} Questions
+                    </div>
+                    <div style="opacity: 0.9; margin-bottom: 5px;">
+                        {% if record.mode == 'number_to_image' %}
+                            Number → Image
+                        {% else %}
+                            Image → Number
+                        {% endif %}
+                    </div>
+                    <div style="font-size: 2em; font-weight: bold; font-family: 'Courier New', monospace; margin: 15px 0;">
+                        {{ '%d:%02d' | format(record.time // 60, record.time % 60) }}
+                    </div>
+                    <div style="opacity: 0.8; font-size: 0.9em;">
+                        {{ record.date.split('T')[0] }}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
         {% if progress.history %}
         <div class="card">
             <h2>Recent Sessions</h2>
@@ -53,6 +81,12 @@
                         </span>
                         <div style="color: #666; font-size: 0.9em; margin-top: 5px;">
                             {{ session.correct }} / {{ session.total }} correct
+                            {% if session.get('time') %}
+                                • Time: {{ '%d:%02d' | format(session.time // 60, session.time % 60) }}
+                            {% endif %}
+                            {% if session.get('mode') %}
+                                • {% if session.mode == 'number_to_image' %}Number → Image{% else %}Image → Number{% endif %}
+                            {% endif %}
                         </div>
                     </div>
                     <div class="history-score {% if session.accuracy >= 80 %}score-good{% elif session.accuracy >= 60 %}score-ok{% else %}score-bad{% endif %}">

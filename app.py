@@ -170,18 +170,58 @@ def save_session():
     progress['total_sessions'] += 1
     progress['last_session_date'] = datetime.now().isoformat()
 
+    # Initialize records if not exists
+    if 'records' not in progress:
+        progress['records'] = {}
+
     session_data = {
         'date': datetime.now().isoformat(),
         'correct': data.get('correct', 0),
         'total': data.get('total', 0),
-        'accuracy': data.get('accuracy', 0)
+        'accuracy': data.get('accuracy', 0),
+        'time': data.get('time', 0),
+        'mode': data.get('mode', 'number_to_image')
     }
 
     progress['history'].append(session_data)
 
+    # Check if this is a new record
+    # Records are tracked by combination of: total questions, mode, and perfect score
+    is_record = False
+    accuracy = session_data['accuracy']
+    total = session_data['total']
+    time = session_data['time']
+    mode = session_data['mode']
+
+    # Only track records for perfect scores (100%)
+    if accuracy == 100:
+        record_key = f"{total}q_{mode}"
+
+        if record_key not in progress['records']:
+            # First perfect score for this category
+            progress['records'][record_key] = {
+                'time': time,
+                'date': session_data['date'],
+                'total': total,
+                'mode': mode
+            }
+            is_record = True
+        elif time < progress['records'][record_key]['time']:
+            # New best time for this category
+            progress['records'][record_key] = {
+                'time': time,
+                'date': session_data['date'],
+                'total': total,
+                'mode': mode
+            }
+            is_record = True
+
     save_progress(progress)
 
-    return jsonify({'success': True})
+    return jsonify({
+        'success': True,
+        'is_record': is_record
+    })
 
 
 @app.route('/stats')
