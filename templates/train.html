@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Train - Memory Training</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Training Drill</h1>
+            <p class="subtitle">Test your number-image associations</p>
+        </header>
+
+        <nav>
+            <a href="{{ url_for('index') }}" class="nav-btn">Home</a>
+            <a href="{{ url_for('setup') }}" class="nav-btn">Setup Images</a>
+            <a href="{{ url_for('train') }}" class="nav-btn active">Train</a>
+            <a href="{{ url_for('stats') }}" class="nav-btn">Statistics</a>
+        </nav>
+
+        <div class="card">
+            <div class="mode-selector">
+                <label>
+                    <input type="radio" name="mode" value="number_to_image" checked>
+                    Number → Image
+                </label>
+                <label>
+                    <input type="radio" name="mode" value="image_to_number">
+                    Image → Number
+                </label>
+            </div>
+
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressBar" style="width: 0%">
+                    <span id="progressText">0 / 10</span>
+                </div>
+            </div>
+
+            <div class="training-area" id="trainingArea">
+                <div id="questionPrompt" style="font-size: 1.3em; color: #666; margin-bottom: 20px;">
+                    What image do you associate with this number?
+                </div>
+                <div class="question" id="question">--</div>
+                <input
+                    type="text"
+                    id="answerInput"
+                    class="answer-input"
+                    placeholder="Type your answer..."
+                    autocomplete="off"
+                >
+                <div id="feedback" class="feedback" style="display: none;"></div>
+                <button class="btn" id="submitBtn" onclick="checkAnswer()">Submit</button>
+                <button class="btn" id="nextBtn" onclick="nextQuestion()" style="display: none;">Next Question</button>
+            </div>
+        </div>
+
+        <div class="session-summary" id="sessionSummary" style="display: none;">
+            <h2>Session Complete!</h2>
+            <div style="text-align: center; margin: 30px 0;">
+                <div style="font-size: 3em; font-weight: bold; color: #667eea;" id="finalScore">0%</div>
+                <div style="font-size: 1.2em; color: #666; margin-top: 10px;" id="scoreBreakdown">0 / 10 correct</div>
+            </div>
+            <div style="text-align: center;">
+                <button class="btn" onclick="startNewSession()" style="font-size: 1.2em; padding: 15px 40px;">
+                    Start New Session
+                </button>
+                <a href="{{ url_for('stats') }}" class="btn" style="display: inline-block; margin-left: 15px; background: #667eea;">
+                    View Statistics
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentQuestion = null;
+        let currentMode = 'number_to_image';
+        let questionsAnswered = 0;
+        let correctAnswers = 0;
+        const totalQuestions = 10;
+
+        document.querySelectorAll('input[name="mode"]').forEach(radio => {
+            radio.addEventListener('change', function() {
+                currentMode = this.value;
+                updateQuestionPrompt();
+                nextQuestion();
+            });
+        });
+
+        function updateQuestionPrompt() {
+            const prompt = document.getElementById('questionPrompt');
+            if (currentMode === 'number_to_image') {
+                prompt.textContent = 'What image do you associate with this number?';
+            } else {
+                prompt.textContent = 'What number is associated with this image?';
+            }
+        }
+
+        function nextQuestion() {
+            if (questionsAnswered >= totalQuestions) {
+                showSessionSummary();
+                return;
+            }
+
+            fetch(`/api/get-question?mode=${currentMode}`)
+                .then(response => response.json())
+                .then(data => {
+                    currentQuestion = data;
+
+                    const questionEl = document.getElementById('question');
+                    if (data.type === 'number_to_image') {
+                        questionEl.textContent = data.number;
+                    } else {
+                        questionEl.textContent = data.image;
+                    }
+
+                    document.getElementById('answerInput').value = '';
+                    document.getElementById('answerInput').focus();
+                    document.getElementById('feedback').style.display = 'none';
+                    document.getElementById('submitBtn').style.display = 'inline-block';
+                    document.getElementById('nextBtn').style.display = 'none';
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('Error loading question. Please make sure you have images configured.');
+                });
+        }
+
+        function checkAnswer() {
+            const userAnswer = document.getElementById('answerInput').value.trim();
+
+            if (!userAnswer) {
+                alert('Please enter an answer');
+                return;
+            }
+
+            fetch('/api/check-answer', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    answer: userAnswer,
+                    correct_answer: currentQuestion.correct_answer
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                const feedbackEl = document.getElementById('feedback');
+                feedbackEl.style.display = 'block';
+
+                questionsAnswered++;
+
+                if (data.correct) {
+                    correctAnswers++;
+                    feedbackEl.className = 'feedback correct';
+                    feedbackEl.textContent = 'Correct!';
+                } else {
+                    feedbackEl.className = 'feedback incorrect';
+                    feedbackEl.textContent = `Incorrect. The answer is: ${data.correct_answer}`;
+                }
+
+                updateProgress();
+
+                document.getElementById('submitBtn').style.display = 'none';
+                document.getElementById('nextBtn').style.display = 'inline-block';
+                document.getElementById('nextBtn').focus();
+            })
+            .catch(error => console.error('Error:', error));
+        }
+
+        function updateProgress() {
+            const percentage = (questionsAnswered / totalQuestions) * 100;
+            document.getElementById('progressBar').style.width = percentage + '%';
+            document.getElementById('progressText').textContent = `${questionsAnswered} / ${totalQuestions}`;
+        }
+
+        function showSessionSummary() {
+            const accuracy = Math.round((correctAnswers / totalQuestions) * 100);
+
+            fetch('/api/save-session', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    correct: correctAnswers,
+                    total: totalQuestions,
+                    accuracy: accuracy
+                })
+            });
+
+            document.getElementById('trainingArea').style.display = 'none';
+            document.getElementById('sessionSummary').style.display = 'block';
+            document.getElementById('finalScore').textContent = accuracy + '%';
+            document.getElementById('scoreBreakdown').textContent = `${correctAnswers} / ${totalQuestions} correct`;
+        }
+
+        function startNewSession() {
+            questionsAnswered = 0;
+            correctAnswers = 0;
+            document.getElementById('trainingArea').style.display = 'block';
+            document.getElementById('sessionSummary').style.display = 'none';
+            updateProgress();
+            nextQuestion();
+        }
+
+        document.getElementById('answerInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                if (document.getElementById('submitBtn').style.display !== 'none') {
+                    checkAnswer();
+                } else {
+                    nextQuestion();
+                }
+            }
+        });
+
+        // Start first question
+        nextQuestion();
+    </script>
+</body>
+</html>

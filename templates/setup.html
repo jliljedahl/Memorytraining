@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Setup Images - Memory Training</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Setup Your Number-Image System</h1>
+            <p class="subtitle">Add memorable images for each number 00-99</p>
+        </header>
+
+        <nav>
+            <a href="{{ url_for('index') }}" class="nav-btn">Home</a>
+            <a href="{{ url_for('setup') }}" class="nav-btn active">Setup Images</a>
+            <a href="{{ url_for('train') }}" class="nav-btn">Train</a>
+            <a href="{{ url_for('stats') }}" class="nav-btn">Statistics</a>
+        </nav>
+
+        <div class="card">
+            <h2>Instructions</h2>
+            <p style="font-size: 1.1em; line-height: 1.6; color: #555;">
+                Enter a memorable image or object for each number. These should be vivid,
+                visual images that you can easily recall. For example:
+            </p>
+            <ul style="font-size: 1em; line-height: 1.8; color: #555; margin: 15px 0 15px 30px;">
+                <li><strong>00:</strong> Oreos, Hula Hoops, Eyeglasses</li>
+                <li><strong>42:</strong> Rain, Rein, Rhino</li>
+                <li><strong>99:</strong> Pipe, Baby, Bibi</li>
+            </ul>
+            <p style="font-size: 1em; color: #666; margin-top: 10px;">
+                Changes are saved automatically as you type.
+            </p>
+        </div>
+
+        <div class="save-indicator" id="saveIndicator">Saved!</div>
+
+        <div class="setup-grid">
+            {% for item in numbers %}
+            <div class="number-card {% if item.image %}filled{% endif %}" id="card-{{ item.number }}">
+                <div class="number-label">{{ item.number }}</div>
+                <input
+                    type="text"
+                    value="{{ item.image }}"
+                    placeholder="Image..."
+                    data-number="{{ item.number }}"
+                    class="image-input"
+                    autocomplete="off"
+                >
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <script>
+        let saveTimeout;
+        const saveIndicator = document.getElementById('saveIndicator');
+
+        function showSaveIndicator() {
+            saveIndicator.classList.add('show');
+            setTimeout(() => {
+                saveIndicator.classList.remove('show');
+            }, 2000);
+        }
+
+        function saveImage(number, image) {
+            fetch('/api/save-image', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    number: number,
+                    image: image
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showSaveIndicator();
+                    updateCardStatus(number, image);
+                }
+            })
+            .catch(error => console.error('Error:', error));
+        }
+
+        function updateCardStatus(number, image) {
+            const card = document.getElementById('card-' + number);
+            if (image.trim()) {
+                card.classList.add('filled');
+            } else {
+                card.classList.remove('filled');
+            }
+        }
+
+        document.querySelectorAll('.image-input').forEach(input => {
+            input.addEventListener('input', function() {
+                const number = this.dataset.number;
+                const image = this.value;
+
+                clearTimeout(saveTimeout);
+                saveTimeout = setTimeout(() => {
+                    saveImage(number, image);
+                }, 500);
+            });
+
+            input.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const allInputs = Array.from(document.querySelectorAll('.image-input'));
+                    const currentIndex = allInputs.indexOf(this);
+                    if (currentIndex < allInputs.length - 1) {
+                        allInputs[currentIndex + 1].focus();
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>

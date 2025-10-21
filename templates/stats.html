@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Statistics - Memory Training</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Training Statistics</h1>
+            <p class="subtitle">Track your progress and improvement</p>
+        </header>
+
+        <nav>
+            <a href="{{ url_for('index') }}" class="nav-btn">Home</a>
+            <a href="{{ url_for('setup') }}" class="nav-btn">Setup Images</a>
+            <a href="{{ url_for('train') }}" class="nav-btn">Train</a>
+            <a href="{{ url_for('stats') }}" class="nav-btn active">Statistics</a>
+        </nav>
+
+        <div class="stats">
+            <div class="stat-box">
+                <h3>Images Configured</h3>
+                <div class="number">{{ total_images }}/100</div>
+            </div>
+            <div class="stat-box">
+                <h3>Total Sessions</h3>
+                <div class="number">{{ progress.total_sessions }}</div>
+            </div>
+            <div class="stat-box">
+                <h3>Average Accuracy</h3>
+                <div class="number">
+                    {% if progress.history %}
+                        {{ "%.0f"|format((progress.history|sum(attribute='accuracy'))/progress.history|length) }}%
+                    {% else %}
+                        --
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        {% if progress.history %}
+        <div class="card">
+            <h2>Recent Sessions</h2>
+            <ul class="history-list">
+                {% for session in progress.history|reverse %}
+                <li class="history-item">
+                    <div>
+                        <span class="history-date">
+                            {{ session.date.split('T')[0] }} at {{ session.date.split('T')[1].split('.')[0] }}
+                        </span>
+                        <div style="color: #666; font-size: 0.9em; margin-top: 5px;">
+                            {{ session.correct }} / {{ session.total }} correct
+                        </div>
+                    </div>
+                    <div class="history-score {% if session.accuracy >= 80 %}score-good{% elif session.accuracy >= 60 %}score-ok{% else %}score-bad{% endif %}">
+                        {{ session.accuracy }}%
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% else %}
+        <div class="card">
+            <h2>No Training Sessions Yet</h2>
+            <p style="font-size: 1.1em; color: #666; text-align: center; margin: 20px 0;">
+                Complete your first training session to see statistics here.
+            </p>
+            <div style="text-align: center; margin-top: 20px;">
+                <a href="{{ url_for('train') }}" class="btn" style="display: inline-block;">
+                    Start Training
+                </a>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if total_images < 100 %}
+        <div class="card" style="border-left: 5px solid #ff9800; margin-top: 20px;">
+            <h2>Tip: Complete Your System</h2>
+            <p style="font-size: 1.1em; color: #666;">
+                You still have {{ 100 - total_images }} images to add. The more complete your system,
+                the better you can memorize longer sequences of numbers!
+            </p>
+            <a href="{{ url_for('setup') }}" class="btn" style="margin-top: 15px; display: inline-block;">
+                Complete Setup
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</body>
+</html>

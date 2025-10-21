@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory Training - Number to Image System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Memory Training System</h1>
+            <p class="subtitle">Master the 00-99 Number-Image Association</p>
+        </header>
+
+        <nav>
+            <a href="{{ url_for('index') }}" class="nav-btn active">Home</a>
+            <a href="{{ url_for('setup') }}" class="nav-btn">Setup Images</a>
+            <a href="{{ url_for('train') }}" class="nav-btn">Train</a>
+            <a href="{{ url_for('stats') }}" class="nav-btn">Statistics</a>
+        </nav>
+
+        <div class="stats">
+            <div class="stat-box">
+                <h3>Images Configured</h3>
+                <div class="number">{{ total_images }}/100</div>
+            </div>
+            <div class="stat-box">
+                <h3>Total Sessions</h3>
+                <div class="number">{{ progress.total_sessions }}</div>
+            </div>
+            <div class="stat-box">
+                <h3>Last Session</h3>
+                <div class="number">
+                    {% if progress.last_session_date %}
+                        {{ progress.last_session_date.split('T')[0] }}
+                    {% else %}
+                        Never
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Welcome to Your Memory Training System</h2>
+            <p style="font-size: 1.1em; line-height: 1.6; color: #555;">
+                This application helps you master the number-image memory technique,
+                a powerful method used by memory champions to remember long sequences of numbers.
+            </p>
+            <p style="font-size: 1.1em; line-height: 1.6; color: #555; margin-top: 15px;">
+                By associating each number from 00 to 99 with a unique, memorable image,
+                you'll be able to memorize phone numbers, the speed of light, pi, and much more!
+            </p>
+        </div>
+
+        <div class="card">
+            <h2>Getting Started</h2>
+            <ol style="font-size: 1.1em; line-height: 2; color: #555; margin-left: 30px;">
+                <li><strong>Setup Images:</strong> Add your image associations for numbers 00-99</li>
+                <li><strong>Train:</strong> Practice recalling your images with daily drills</li>
+                <li><strong>Track Progress:</strong> Monitor your improvement over time</li>
+            </ol>
+        </div>
+
+        {% if total_images < 100 %}
+        <div class="card" style="border-left: 5px solid #ff9800;">
+            <h2>Action Needed</h2>
+            <p style="font-size: 1.1em; color: #666;">
+                You have {{ 100 - total_images }} images left to configure.
+                <a href="{{ url_for('setup') }}" style="color: #667eea; font-weight: 600;">Go to Setup</a>
+                to complete your number-image system.
+            </p>
+        </div>
+        {% endif %}
+
+        {% if total_images >= 10 %}
+        <div style="text-align: center; margin-top: 40px;">
+            <a href="{{ url_for('train') }}" class="btn" style="font-size: 1.3em; padding: 20px 40px;">
+                Start Training Now
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</body>
+</html>
